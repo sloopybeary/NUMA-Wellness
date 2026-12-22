@@ -4,15 +4,47 @@
 
 NUMA is an Android mental wellness app for university students. It helps students track their mood, reflect through journaling, relax with guided breathing, monitor sleep and reach support resources, all in one calm, stigma-free space.
 
+<p align="center">
+  <img src="docs/numa-demo.gif" alt="NUMA app walkthrough" width="280">
+</p>
+
 Built with **Flutter** and **Dart**, with **Appwrite Cloud** for authentication and database storage.
 
 > Developed as a group project for **BIT 34103 Mobile Application Development**, Faculty of Computer Science and Information Technology (FSKTM), Universiti Tun Hussein Onn Malaysia (UTHM).
 
 ---
 
-## Download
+## Screenshots
 
-The latest Android build (`NUMA_Wellness_v3.apk`) is available on the [Releases](../../releases) page.
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/03-home.png" width="200"><br><sub><b>Home</b></sub></td>
+    <td align="center"><img src="docs/screenshots/02-mood-check-in.png" width="200"><br><sub><b>Mood Check-in</b></sub></td>
+    <td align="center"><img src="docs/screenshots/04-grounding-toolkit.png" width="200"><br><sub><b>Grounding Toolkit</b></sub></td>
+    <td align="center"><img src="docs/screenshots/05-sleep-tracker.png" width="200"><br><sub><b>Sleep Tracker</b></sub></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>See more screens</b> (click to expand)</summary>
+<br>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-onboarding.png" width="200"><br><sub><b>Onboarding</b></sub></td>
+    <td align="center"><img src="docs/screenshots/11-avatar.png" width="200"><br><sub><b>Avatar Creator</b></sub></td>
+    <td align="center"><img src="docs/screenshots/09-journal.png" width="200"><br><sub><b>Emotion Journal</b></sub></td>
+    <td align="center"><img src="docs/screenshots/10-community.png" width="200"><br><sub><b>Community Feed</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/07-insights.png" width="200"><br><sub><b>Insights Dashboard</b></sub></td>
+    <td align="center"><img src="docs/screenshots/08-habits.png" width="200"><br><sub><b>Habit Tracking</b></sub></td>
+    <td align="center"><img src="docs/screenshots/06-numa-plus.png" width="200"><br><sub><b>NUMA Plus</b></sub></td>
+    <td align="center"><img src="docs/screenshots/12-settings-dark-mode.png" width="200"><br><sub><b>Settings &amp; Dark Mode</b></sub></td>
+  </tr>
+</table>
+
+</details>
 
 ---
 
@@ -26,7 +58,7 @@ The latest Android build (`NUMA_Wellness_v3.apk`) is available on the [Releases]
 | Emotion Journal | Private journal with mood tags and writing prompts |
 | Grounding Toolkit | Guided breathing, meditation timer and relaxing music |
 | Mindful Walk | Step counter for short mindful walks |
-| Sleep and Dream Tracker | Sleep logging with a weekly overview and wind-down routine |
+| Sleep Tracker | Sleep logging with a weekly overview and wind-down routine |
 | Gratitude and Wins | Log daily gratitude and small wins |
 | Music | Mood-based playlists that open in Spotify |
 | Community | Community feed, comments and chat |
