@@ -1,0 +1,15 @@
+flutter_launcher_icons:
+  # Main app branding icon
+  image_path: "assets/app_icon.png"
+  
+  # Platforms to generate icons for
+  android: true
+  ios: true
+  
+  # Android-specific settings
+  # Adaptive icon background color (used behind the icon on Android 8+)
+  adaptive_icon_background: "#ffffff"
+  adaptive_icon_foreground: "assets/app_icon.png"
+  
+  # Minimum Android SDK version
+  min_sdk_android: 21

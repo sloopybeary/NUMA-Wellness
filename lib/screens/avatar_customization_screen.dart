@@ -1,0 +1,711 @@
+import 'package:flutter/material.dart';
+
+import '../models/avatar_config.dart';
+import '../services/user_preferences_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_typography.dart';
+import '../widgets/avatar_parts.dart';
+import '../widgets/avatar_renderer.dart';
+import '../widgets/gradient_background.dart';
+
+/// Snapchat-like avatar customization screen.
+/// Categories: Face, Hair, Eyes, Mouth, Accessories, Clothing.
+class AvatarCustomizationScreen extends StatefulWidget {
+  /// If true, show as a full screen. If false, show as a compact mini-version (for onboarding).
+  final bool fullScreen;
+  final VoidCallback? onSaved;
+
+  const AvatarCustomizationScreen({
+    super.key,
+    this.fullScreen = true,
+    this.onSaved,
+  });
+
+  @override
+  State<AvatarCustomizationScreen> createState() =>
+      _AvatarCustomizationScreenState();
+}
+
+class _AvatarCustomizationScreenState extends State<AvatarCustomizationScreen> {
+  late AvatarConfig _config;
+  int _selectedCategory = 0;
+
+  static const List<Map<String, dynamic>> _categories = [
+    {'label': 'Face', 'icon': Icons.face_outlined},
+    {'label': 'Hair', 'icon': Icons.content_cut_rounded},
+    {'label': 'Eyes', 'icon': Icons.visibility_outlined},
+    {'label': 'Mouth', 'icon': Icons.sentiment_satisfied_outlined},
+    {'label': 'Accessories', 'icon': Icons.star_outline_rounded},
+    {'label': 'Clothing', 'icon': Icons.checkroom_outlined},
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+
+    final prefs = UserPreferencesService();
+    if (prefs.avatarData != null && prefs.avatarData!.isNotEmpty) {
+      _config = AvatarConfig.fromJsonString(prefs.avatarData!);
+    } else {
+      _config = const AvatarConfig();
+    }
+
+    // In compact mode, ensure initial config is written to prefs.
+    if (!widget.fullScreen) {
+      UserPreferencesService().avatarData = _config.toJsonString();
+    }
+  }
+
+  Future<void> _save() async {
+    final prefs = UserPreferencesService();
+    prefs.avatarData = _config.toJsonString();
+    await prefs.saveToRemote();
+
+    widget.onSaved?.call();
+
+    if (widget.fullScreen && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _randomize() {
+    setState(() {
+      _config = AvatarConfig.random();
+    });
+    _syncToPrefsIfCompact();
+  }
+
+  /// In compact (onboarding) mode, write config to prefs on every change
+  /// so it is available when the parent screen finishes.
+  void _syncToPrefsIfCompact() {
+    if (!widget.fullScreen) {
+      UserPreferencesService().avatarData = _config.toJsonString();
+    }
+  }
+
+  void _updateConfig(AvatarConfig newConfig) {
+    setState(() {
+      _config = newConfig;
+    });
+    _syncToPrefsIfCompact();
+  }
+
+  int _indexOfColor(List<Color> palette, Color color) {
+    final idx = palette.indexWhere((c) => c.toARGB32() == color.toARGB32());
+    return idx < 0 ? 0 : idx;
+  }
+
+  int get _presentationIndex =>
+      _config.bodyType.clamp(0, AvatarParts.presentationLabels.length - 1).toInt();
+
+  int get _faceShapeIndex =>
+      _config.faceShape.clamp(0, AvatarParts.faceShapeNames.length - 1).toInt();
+
+  int get _skinToneIndex => _indexOfColor(
+        AvatarParts.skinTones,
+        _config.skinColor,
+      ).clamp(0, AvatarParts.skinTones.length - 1).toInt();
+
+  int get _hairColorIndex => _indexOfColor(
+        AvatarParts.hairColors,
+        _config.hairColor,
+      ).clamp(0, AvatarParts.hairColors.length - 1).toInt();
+
+  int get _eyeStyleIndex =>
+      _config.eyeStyle.clamp(0, AvatarParts.eyeStyleNames.length - 1).toInt();
+
+  int get _mouthStyleIndex =>
+      _config.smileStyle.clamp(0, AvatarParts.mouthStyleNames.length - 1).toInt();
+
+  int get _accessoryIndex {
+    if (_config.accessories.isEmpty) return 0;
+
+    final first = _config.accessories.first;
+    switch (first) {
+      case 'glassesRound':
+      case 'glassesSquare':
+        return 1;
+      case 'sunglasses':
+        return 2;
+      case 'earring':
+        return 3;
+      case 'headband':
+        return 4;
+      case 'hat':
+        return 5;
+      default:
+        return 0;
+    }
+  }
+
+  int get _clothingIndex =>
+      _config.shirtStyle.clamp(0, AvatarParts.clothingStyleNames.length - 1).toInt();
+
+  int get _clothingColorIndex => _indexOfColor(
+        AvatarParts.clothingColors,
+        _config.shirtColor,
+      ).clamp(0, AvatarParts.clothingColors.length - 1).toInt();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.fullScreen) {
+      return _buildCompactVersion();
+    }
+
+    return Scaffold(
+      body: GradientBackground(
+        colors: AppColors.bgGradient(context),
+        secondaryColors: AppColors.bgGradientAlt(context),
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildTopBar(),
+              const SizedBox(height: 8),
+
+              // Avatar preview.
+              _buildPreview(200),
+
+              const SizedBox(height: 16),
+
+              // Randomize button.
+              _buildRandomizeButton(),
+
+              const SizedBox(height: 20),
+
+              // Category tabs.
+              _buildCategoryTabs(),
+
+              const SizedBox(height: 16),
+
+              // Options for selected category.
+              Expanded(child: _buildCategoryOptions()),
+
+              // Save button.
+              _buildSaveButton(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Compact version for embedding in onboarding.
+  Widget _buildCompactVersion() {
+    return Column(
+      children: [
+        _buildPreview(120),
+        const SizedBox(height: 16),
+        _buildRandomizeButton(),
+        const SizedBox(height: 16),
+        _buildCategoryTabs(),
+        const SizedBox(height: 12),
+        SizedBox(height: 180, child: _buildCategoryOptions()),
+      ],
+    );
+  }
+
+  Widget _buildTopBar() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          GestureDetector(
+            onTap: () => Navigator.of(context).pop(),
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.primary(context).withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                Icons.arrow_back_rounded,
+                color: AppColors.secondary(context),
+                size: 20,
+              ),
+            ),
+          ),
+          Text('Customize Avatar', style: AppTypography.uiLabelC(context)),
+          const SizedBox(width: 42),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPreview(double size) {
+    return Center(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.card(context),
+          border: Border.all(
+            color: AppColors.softIndigo.withValues(alpha: 0.3),
+            width: 2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.softIndigo.withValues(alpha: 0.15),
+              blurRadius: 20,
+              spreadRadius: 4,
+            ),
+          ],
+        ),
+        child: ClipOval(
+          child: Padding(
+            padding: EdgeInsets.all(size * 0.07),
+            child: AvatarRenderer(config: _config, size: size * 0.86),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRandomizeButton() {
+    return GestureDetector(
+      onTap: _randomize,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.softIndigo.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: AppColors.softIndigo.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.shuffle_rounded, size: 16, color: AppColors.softIndigo),
+            const SizedBox(width: 6),
+            Text(
+              'Randomize',
+              style: AppTypography.caption(
+                color: AppColors.softIndigo,
+              ).copyWith(fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryTabs() {
+    return SizedBox(
+      height: 42,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: _categories.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final isSelected = _selectedCategory == i;
+
+          return GestureDetector(
+            onTap: () => setState(() => _selectedCategory = i),
+            child: AnimatedContainer(
+              duration: AppTheme.fadeInDuration,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.softIndigo.withValues(alpha: 0.15)
+                    : AppColors.card(context),
+                borderRadius: BorderRadius.circular(AppTheme.radiusButton),
+                border: Border.all(
+                  color: isSelected
+                      ? AppColors.softIndigo.withValues(alpha: 0.4)
+                      : AppColors.dividerColor(context),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _categories[i]['icon'] as IconData,
+                    size: 16,
+                    color: isSelected
+                        ? AppColors.softIndigo
+                        : AppColors.tertiary(context),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _categories[i]['label'] as String,
+                    style: AppTypography.caption(
+                      color: isSelected
+                          ? AppColors.softIndigo
+                          : AppColors.secondary(context),
+                    ).copyWith(
+                      fontWeight: isSelected ? FontWeight.w500 : FontWeight.w300,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildCategoryOptions() {
+    switch (_selectedCategory) {
+      case 0:
+        return _buildFaceOptions();
+      case 1:
+        return _buildHairOptions();
+      case 2:
+        return _buildEyeOptions();
+      case 3:
+        return _buildMouthOptions();
+      case 4:
+        return _buildAccessoryOptions();
+      case 5:
+        return _buildClothingOptions();
+      default:
+        return const SizedBox();
+    }
+  }
+
+  Widget _buildFaceOptions() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionLabel('Presentation'),
+          _buildHorizontalPicker(
+            itemCount: AvatarParts.presentationLabels.length,
+            selectedIndex: _presentationIndex,
+            labels: AvatarParts.presentationLabels,
+            onSelect: (i) {
+              final allowed = AvatarParts.hairStyleIndicesForPresentation(i);
+              final nextHairStyle = allowed.contains(_config.hairStyle)
+                  ? _config.hairStyle
+                  : allowed.first;
+
+              _updateConfig(
+                _config.copyWith(
+                  bodyType: i,
+                  hairStyle: nextHairStyle,
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 20),
+          _buildSectionLabel('Face Shape'),
+          _buildHorizontalPicker(
+            itemCount: AvatarParts.faceShapeNames.length,
+            selectedIndex: _faceShapeIndex,
+            labels: AvatarParts.faceShapeNames,
+            onSelect: (i) => _updateConfig(_config.copyWith(faceShape: i)),
+          ),
+          const SizedBox(height: 20),
+          _buildSectionLabel('Skin Tone'),
+          _buildColorPicker(
+            colors: AvatarParts.skinTones,
+            selectedIndex: _skinToneIndex,
+            onSelect: (i) => _updateConfig(
+              _config.copyWith(skinColor: AvatarParts.skinTones[i]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHairOptions() {
+    final allowedStyles = AvatarParts.hairStyleIndicesForPresentation(
+      _config.presentation,
+    );
+
+    final selectedHairIndex = allowedStyles
+        .indexOf(_config.hairStyle)
+        .clamp(0, allowedStyles.length - 1)
+        .toInt();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionLabel('Hair Style'),
+          _buildHorizontalPicker(
+            itemCount: allowedStyles.length,
+            selectedIndex: selectedHairIndex,
+            labels: allowedStyles
+                .map((i) => AvatarParts.hairStyleNames[i])
+                .toList(),
+            onSelect: (i) {
+              _updateConfig(_config.copyWith(hairStyle: allowedStyles[i]));
+            },
+          ),
+          const SizedBox(height: 20),
+          _buildSectionLabel('Hair Color'),
+          _buildColorPicker(
+            colors: AvatarParts.hairColors,
+            selectedIndex: _hairColorIndex,
+            onSelect: (i) => _updateConfig(
+              _config.copyWith(hairColor: AvatarParts.hairColors[i]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEyeOptions() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionLabel('Eye Style'),
+          _buildHorizontalPicker(
+            itemCount: AvatarParts.eyeStyleNames.length,
+            selectedIndex: _eyeStyleIndex,
+            labels: AvatarParts.eyeStyleNames,
+            onSelect: (i) => _updateConfig(_config.copyWith(eyeStyle: i)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMouthOptions() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionLabel('Mouth Style'),
+          _buildHorizontalPicker(
+            itemCount: AvatarParts.mouthStyleNames.length,
+            selectedIndex: _mouthStyleIndex,
+            labels: AvatarParts.mouthStyleNames,
+            onSelect: (i) => _updateConfig(_config.copyWith(smileStyle: i)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccessoryOptions() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionLabel('Accessory'),
+          _buildHorizontalPicker(
+            itemCount: AvatarParts.accessoryNames.length,
+            selectedIndex: _accessoryIndex,
+            labels: AvatarParts.accessoryNames,
+            onSelect: (i) {
+              final mapped = switch (i) {
+                1 => <String>['glassesRound'],
+                2 => <String>['sunglasses'],
+                3 => <String>['earring'],
+                4 => <String>['headband'],
+                5 => <String>['hat'],
+                _ => <String>[],
+              };
+
+              _updateConfig(_config.copyWith(accessories: mapped));
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClothingOptions() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionLabel('Clothing Style'),
+          _buildHorizontalPicker(
+            itemCount: AvatarParts.clothingStyleNames.length,
+            selectedIndex: _clothingIndex,
+            labels: AvatarParts.clothingStyleNames,
+            onSelect: (i) => _updateConfig(_config.copyWith(shirtStyle: i)),
+          ),
+          const SizedBox(height: 20),
+          _buildSectionLabel('Clothing Color'),
+          _buildColorPicker(
+            colors: AvatarParts.clothingColors,
+            selectedIndex: _clothingColorIndex,
+            onSelect: (i) => _updateConfig(
+              _config.copyWith(shirtColor: AvatarParts.clothingColors[i]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        label,
+        style: AppTypography.uiLabel(color: AppColors.secondary(context)),
+      ),
+    );
+  }
+
+  /// Normal horizontal picker.
+  /// This replaces the old RotatedBox + ListWheelScrollView version,
+  /// so chips do not become tilted/cut off/berterabur.
+  Widget _buildHorizontalPicker({
+    required int itemCount,
+    required int selectedIndex,
+    required List<String> labels,
+    required void Function(int) onSelect,
+  }) {
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(right: 20),
+        itemCount: itemCount,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final isSelected = index == selectedIndex;
+
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onSelect(index),
+            child: AnimatedContainer(
+              duration: AppTheme.fadeInDuration,
+              constraints: const BoxConstraints(
+                minWidth: 62,
+                maxWidth: 96,
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 7,
+              ),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.softIndigo.withValues(alpha: 0.15)
+                    : AppColors.card(context),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected
+                      ? AppColors.softIndigo.withValues(alpha: 0.55)
+                      : AppColors.dividerColor(context),
+                  width: isSelected ? 1.4 : 1,
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  index < labels.length ? labels[index] : '$index',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption(
+                    color: isSelected
+                        ? AppColors.softIndigo
+                        : AppColors.secondary(context),
+                  ).copyWith(
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Normal horizontal color picker.
+  /// This replaces the old RotatedBox + ListWheelScrollView version.
+  Widget _buildColorPicker({
+  required List<Color> colors,
+  required int selectedIndex,
+  required void Function(int) onSelect,
+}) {
+  return SizedBox(
+    height: 52,
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(right: 20),
+      itemCount: colors.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 12),
+      itemBuilder: (context, index) {
+        final isSelected = index == selectedIndex;
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSelect(index),
+          child: Container(
+            width: 42,
+            height: 42,
+            padding: EdgeInsets.all(isSelected ? 3 : 0),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isSelected
+                    ? AppColors.softIndigo
+                    : AppColors.dividerColor(context),
+                width: isSelected ? 3 : 1.3,
+              ),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: AppColors.softIndigo.withValues(alpha: 0.22),
+                        blurRadius: 8,
+                        spreadRadius: 1,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                color: colors[index],
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+  Widget _buildSaveButton() {
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: GestureDetector(
+        onTap: _save,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            color: AppColors.softIndigo.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.circular(AppTheme.radiusButton),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.softIndigo.withValues(alpha: 0.2),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Center(
+            child: Text(
+              'Save Avatar',
+              style: AppTypography.buttonText(color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
